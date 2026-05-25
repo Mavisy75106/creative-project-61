@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek Reasonix Visualizer — Native Coding Agent</title>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-tertiary: #1e293b;
+            --border-color: #334155;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --accent-violet: #8b5cf6;
+            --accent-blue: #3b82f6;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto 1fr;
+            height: 100vh;
+        }
+
+        .header {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+        }
+
+        .header-title h1 {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .header-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #000;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-family: inherit;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .btn.primary {
+            background: var(--accent-cyan);
+            color: #000;
+            border-color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        .stats-bar {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            padding: 16px 24px;
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+        }
+
+        .stat { text-align: center; }
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            line-height: 1;
+        }
+        .stat-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .panel-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+        }
+
+        .panel-dot.amber { background: var(--accent-amber); }
+
+        .code-editor, .reasoning-chain {
+            overflow: auto;
+            flex: 1;
+        }
+
+        .code-editor { padding: 20px; font-size: 14px; line-height: 1.8; }
+        .reasoning-chain { padding: 16px; }
+
+        .code-line { display: flex; gap: 16px; }
+
+        .line-number {
+            color: var(--text-secondary);
+            min-width: 40px;
+            text-align: right;
+            user-select: none;
+            opacity: 0.5;
+        }
+
+        .code-content { flex: 1; }
+
+        .token {
+            padding: 2px 6px;
+            border-radius: 3px;
+            position: relative;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .token:hover { filter: brightness(1.2); }
+
+        .token.type-keyword { color: var(--accent-violet); }
+        .token.type-string { color: var(--accent-green); }
+        .token.type-number { color: var(--accent-amber); }
+        .token.type-comment { color: var(--text-secondary); font-style: italic; }
+        .token.type-function { color: var(--accent-blue); }
+        .token.type-cache-hit { border-left: 3px solid var(--accent-green); }
+        .token.type-cache-miss { border-left: 3px solid var(--accent-amber); }
+        .token.type-reasoning { border-left: 3px solid var(--accent-cyan); }
+
+        .reasoning-step {
+            margin-bottom: 16px;
+            padding: 16px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            border-left: 3px solid var(--accent-cyan);
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .reasoning-step:hover {
+            transform: translateX(4px);
+            box-shadow: 4px 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .step-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+        }
+
+        .step-cost {
+            font-size: 11px;
+            color: var(--accent-amber);
+            font-weight: 600;
+        }
+
+        .step-content {
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .cost-bar {
+            width: 100%;
+            height: 4px;
+            background: var(--bg-primary);
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .cost-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 1s ease;
+        }
+
+        .cost-fill.low { background: var(--accent-green); }
+        .cost-fill.medium { background: var(--accent-amber); }
+        .cost-fill.high { background: var(--accent-rose); }
+
+        @media (max-width: 900px) {
+            .app-container, .main-content {
+                grid-template-columns: 1fr;
+            }
+            .stats-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="header">
+            <div>
+                <span class="header-badge">HN #1 · 523pts</span>
+                <h1 style="display: inline; margin-left: 8px;">DeepSeek Reasonix Visualizer</h1>
+            </div>
+            <button class="btn primary" onclick="togglePlay()" id="playBtn">▶ Generate</button>
+            <button class="btn" onclick="reset()" style="margin-left: 8px;">↻ Reset</button>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat">
+                <div class="stat-value" id="cacheHitRate">0%</div>
+                <div class="stat-label">Cache Hit Rate</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="totalTokens">0</div>
+                <div class="stat-label">Total Tokens</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="totalCost">$0.00</div>
+                <div class="stat-label">Total Cost</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="avgLatency">0ms</div>
+                <div class="stat-label">Avg Latency</div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="code-panel">
+                <div class="panel-header">
+                    <span class="panel-dot"></span>
+                    Source Code — Input
+                </div>
+                <div class="code-editor" id="codeEditor">
+                    <div style="color: var(--accent-cyan); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 20px 0 8px 0; font-weight: 600;">Input Code</div>
+                    <div class="code-line"><span class="line-number">01</span><span class="code-content"><span class="token type-keyword">def</span> <span class="token type-function">fibonacci</span>(n):</span></div>
+                    <div class="code-line"><span class="line-number">02</span><span class="code-content"><span class="token type-string">""</span><span class="token type-string">"Calculate</span> <span class="token type-number">nth</span> <span class="token type-number">Fibonacci</span> <span class="token type-number">number</span>."</span></div>
+                    <div class="code-line"><span class="line-number">03</span><span class="code-content"><span class="token type-keyword">if</span> n <span class="token type-number">0</span>:</span></div>
+                    <div class="code-line"><span class="line-number">04</span><span class="code-content"><span class="token type-keyword">    raise</span> <span class="token type-function">ValueError</span>(<span class="token type-string">"n must be non-negative"</span>)</span></div>
+                    <div class="code-line"><span class="line-number">05</span><span class="code-content">a, b = <span class="token type-number">0</span>, <span class="token type-number">1</span></span></div>
+                    <div class="code-line"><span class="line-number">06</span><span class="code-content"><span class="token type-keyword">for</span> i <span class="token type-keyword">in</span> <span class="token type-function">range</span>(n):</span></div>
+                    <div class="code-line"><span class="line-number">07</span><span class="code-content">    a, b = b, a + b</span></div>
+                    <div class="code-line"><span class="line-number">08</span><span class="code-content"><span class="token type-keyword">return</span> a</span></div>
+
+                    <div style="color: var(--accent-cyan); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin: 20px 0 8px 0; font-weight: 600; margin-top: 24px;">Reasonix Analysis</div>
+                    <div class="code-line"><span class="line-number">09</span><span class="code-content"><span class="token type-comment">cache_key: hash("fibonacci.py:1-8")</span></span></div>
+                    <div class="code-line"><span class="line-number">10</span><span class="code-content"><span class="token type-string">→</span> <span class="token type-cache-hit">HIT</span>: cached result at step 3</span></div>
+                    <div class="code-line"><span class="line-number">11</span><span class="code-content"><span class="token type-cache-miss">regenerate</span>: range(10) loop body</span></div>
+                    <div class="code-line"><span class="line-number">12</span><span class="code-content"><span class="token type-string">→</span> <span class="token type-error">MISS</span>: dynamic loop bounds</span></div>
+                    <div class="code-line"><span class="line-number">13</span><span class="code-content"><span class="token type-comment">cost_estimate: $0.003/token</span></span></div>
+                </div>
+            </div>
+
+            <div class="agent-panel" style="background: var(--bg-secondary);">
+                <div class="panel-header">
+                    <span class="panel-dot amber"></span>
+                    Agent Reasoning Chain
+                </div>
+                <div class="reasoning-chain" id="reasoningChain">
+                    <div class="reasoning-step" style="border-left-color: var(--accent-green);">
+                        <div class="step-header">
+                            <span class="step-label">Step 1: Tokenization</span>
+                            <span class="step-cost">$0.0012</span>
+                        </div>
+                        <div class="step-content">Split source code into tokens, generate cache keys from code hashes. DeepSeek Reasonix uses structural hash caching — identical AST patterns reuse results.</div>
+                        <div class="cost-bar"><div class="cost-fill low" style="width: 30%;"></div></div>
+                    </div>
+                    <div class="reasoning-step" style="border-left-color: var(--accent-green);">
+                        <div class="step-header">
+                            <span class="step-label">Step 2: Cache Lookup</span>
+                            <span class="step-cost">$0.0008</span>
+                        </div>
+                        <div class="step-content">Check if this code pattern exists in the cache. Structural matching enables O(1) lookups instead of O(n) full regeneration.</div>
+                        <div class="cost-bar"><div class="cost-fill low" style="width: 20%;"></div></div>
+                    </div>
+                    <div class="reasoning-step" style="border-left-color: var(--accent-amber);">
+                        <div class="step-header">
+                            <span class="step-label">Step 3: Reasoning Generation</span>
+                            <span class="step-cost">$0.0015</span>
+                        </div>
+                        <div class="step-content">For cache misses, generate the reasoning chain step-by-step. High caching reduces total tokens by up to 90%.</div>
+                        <div class="cost-bar"><div class="cost-fill medium" style="width: 45%;"></div></div>
+                    </div>
+                    <div class="reasoning-step" style="border-left-color: var(--accent-green);">
+                        <div class="step-header">
+                            <span class="step-label">Step 4: Result Synthesis</span>
+                            <span class="step-cost">$0.0018</span>
+                        </div>
+                        <div class="step-content">Combine cached + generated results into final output. The native architecture avoids LLM routing overhead.</div>
+                        <div class="cost-bar"><div class="cost-fill low" style="width: 55%;"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    function togglePlay() {
+        const btn = document.getElementById('playBtn');
+        if (btn.textContent.includes('Generate')) {
+            btn.textContent = '⏸ Paused';
+            animateTokens();
+            updateStats();
+        } else {
+            btn.textContent = '▶ Generate';
+        }
+    }
+
+    function reset() {
+        document.getElementById('playBtn').textContent = '▶ Generate';
+        document.getElementById('cacheHitRate').textContent = '0%';
+        document.getElementById('totalTokens').textContent = '0';
+        document.getElementById('totalCost').textContent = '$0.00';
+        document.getElementById('avgLatency').textContent = '0ms';
+    }
+
+    function updateStats() {
+        const stats = {
+            cacheHitRate: Math.floor(Math.random() * 30) + 60,
+            totalTokens: Math.floor(Math.random() * 5000) + 1000,
+            totalCost: (Math.random() * 0.01).toFixed(3),
+            avgLatency: Math.floor(Math.random() * 50) + 10
+        };
+        document.getElementById('cacheHitRate').textContent = `${stats.cacheHitRate}%`;
+        document.getElementById('totalTokens').textContent = stats.totalTokens.toLocaleString();
+        document.getElementById('totalCost').textContent = `$${stats.totalCost}`;
+        document.getElementById('avgLatency').textContent = `${stats.avgLatency}ms`;
+    }
+
+    function animateTokens() {
+        const tokens = document.querySelectorAll('.token');
+        tokens.forEach((token, i) => {
+            setTimeout(() => {
+                token.style.transform = 'scale(1.05)';
+                setTimeout(() => { token.style.transform = 'scale(1)'; }, 150);
+            }, i * 50);
+        });
+    }
+
+    // Initial render
+    animateTokens();
+    updateStats();
+    </script>
+</body>
+</html>
